@@ -3,6 +3,7 @@ from enum import Enum
 from .base import BaseAlgorithm
 from .kalman_filter import KalmanFilterAlgorithm
 from.ekf_valve import EKFValveAlgorithm
+from .stuck_valve import StuckValveAlgorithm
 
 class AlgorithmType (Enum):
     """
@@ -12,6 +13,7 @@ class AlgorithmType (Enum):
 
     KALMAN = "kalman"
     EKF_Valve = "ekf_valve"
+    STUCK_VALVE = "stuck_valve"
 
 class AlgorithmFactory:
     """
@@ -29,6 +31,9 @@ class AlgorithmFactory:
 
         if algorithm_type == AlgorithmType.EKF_Valve:
             return EKFValveAlgorithm(**kwargs)
-        
+
+        if algorithm_type == AlgorithmType.STUCK_VALVE:
+            return StuckValveAlgorithm(**kwargs)
+
         raise ValueError (f"Nieznany typ algorytmu: {algorithm_type}")
         

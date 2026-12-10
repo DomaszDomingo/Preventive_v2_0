@@ -11,6 +11,7 @@ class QLineEdit;
 class QDoubleSpinBox;
 class QListWidget;
 class QDialogButtonBox;
+class QCheckBox;
 
 class AnalysisDialog : public QDialog
 {
@@ -60,6 +61,14 @@ private:
     QDoubleSpinBox *m_specificGravitySpin;
     QComboBox *m_valveCharacteristicCombo;
     QDoubleSpinBox *m_rangeabilitySpin;
+
+    //opcjonalne przeliczenia jednostek wejsciowych (cisnienie za zaworem -> deltaP, przplyw masowy -> objetosciowy)
+    QCheckBox *m_useUpstreamPressureCheck;
+    QDoubleSpinBox *m_upstreamPressureSpin;
+    QCheckBox *m_pressureIsGaugeCheck;
+    QDoubleSpinBox * m_atmosphericPressureSpin;
+    QDoubleSpinBox *m_pressureUnitScaleSpin;
+    QCheckBox *m_flowIsMassCheck;
 
     //sesja (opcjonalna tylko dla EKF)
     QLineEdit *m_sessionFileEdit;

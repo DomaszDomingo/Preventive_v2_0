@@ -40,6 +40,36 @@ def parse_arg():
     parser.add_argument("--valve-characteristic", type=str, default=None,
                         choices=["linear", "equal_percentage"])
     parser.add_argument("--rangeability", type=float, default=None)
+    parser.add_argument("--upstream-pressure", type=float, default=None,
+                        help="Stala wartosc cisnienia wlotowego zaworu (w tych samych jednostkach "
+                        "co --cv-max, zazwyczaj bar).Jesli podana kolumna cisnienia jest "
+                        "traktowana jako pomiar ZA zaworem (p2), a delta P jest liczone jako "
+                             "upstream-pressure minus ten pomiar. Jesli nie podana (domyslnie), "
+                             "kolumna cisnienia jest traktowana jako juz gotowe delta P (bez zmian).")
+    parser.add_argument("--pressure-is-gauge", type=str, default=None, choices=["true", "false"],
+                        help="Czy kolumna cisnienia za zaworem jest manometryczna (gauge), a nie "
+                             "absolutna. Jesli tak, przed odjeciem od --upstream-pressure dolicza "
+                             "sie --atmospheric-pressure. Dziala tylko gdy podano --upstream-pressure.")
+    parser.add_argument("--atmospheric-pressure", type=float, default=None,
+                        help="Cisnienie atmosferyczne (w jednostkach --upstream-pressure), dodawane "
+                             "do pomiaru manometrycznego przy --pressure-is-gauge true. Domyslnie 1.0.")
+    parser.add_argument("--pressure-unit-scale", type=float, default=None,
+                        help="Mnoznik przeliczajacy jednostki kolumny cisnienia na jednostki zgodne "
+                             "z --upstream-pressure/--cv-max (np. 10, jesli plik ma MPa, a reszta "
+                             "rownania jest w bar). Domyslnie 1.0 (bez przeliczenia).")
+    parser.add_argument("--flow-is-mass", type=str, default=None, choices=["true", "false"],
+                        help="Czy kolumna przeplywu jest przeplywem masowym (np. t/h), a nie "
+                             "objetosciowym (m3/h). Jesli tak, jest przeliczana na objetosciowy "
+                             "przy uzyciu --specific-gravity.")
+    parser.add_argument("--control-threshold", type=float, default=None,
+                        help="Minimalna zmiana sygnału sterującego w %% między "
+                        "kolejnymi próbkami, traktowana jako istotna zmiana sygnału sterującego. Domyślnie 3.0")
+    parser.add_argument("--flow-threshold-fraction", type=float, default=None,
+                        help="Minimalna oczekiwana zmiana przepływu, jako część całego zakresu "
+                        "przeplywu w zbiorze danych. Domyślnie 0.02 (2%%).")
+    parser.add_argument("--reaction-window-seconds", type = float, default=None,
+                        help="Czas (s) po zmianie sygnału sterującego w którym oczekujemy "
+                        "reakcji przeplywu. Domyslnie 1800 (30min).")
     parser.add_argument("--session-file", type=str, default=None,
                         help="Plik ze stanej sesji EKF(do kontynuacji nauki między uruchomieniami). "
                             "Jesli podany i istnieje, algorytm wczyta ostatni stan zamiast zaczynać "
@@ -82,6 +112,10 @@ def main() -> int:
     except ValueError:
         print_result(error_result(args.algorithm, f"Nieznany typ algorytmu: {args.algorithm}"))
         return 0
+    
+    pressure_is_gauge = None if args.pressure_is_gauge is None else (args.pressure_is_gauge == "true")
+    flow_is_mass = None if args.flow_is_mass is None else (args.flow_is_mass == "true")
+
     algorithm_kwargs = {
         "process_noise": args.process_noise,
         "measurement_noise": args.measurement_noise,
@@ -91,9 +125,17 @@ def main() -> int:
         "specific_gravity": args.specific_gravity,
         "valve_characteristic": args.valve_characteristic,
         "rangeability": args.rangeability,
+        "upstream_pressure": args.upstream_pressure,
+        "pressure_is_gauge": pressure_is_gauge,
+        "atmospheric_pressure": args.atmospheric_pressure,
+        "pressure_unit_scale": args.pressure_unit_scale,
+        "flow_is_mass": flow_is_mass,
         "session_file": args.session_file,
         "max_gap_seconds": args.max_gap_seconds,
         "gap_reset_uncertainty": args.gap_reset_uncertainty,
+        "control_threshold": args.control_threshold,
+        "flow_threshold_fraction": args.flow_threshold_fraction,
+        "reaction_window_seconds": args.reaction_window_seconds,
     }
     algorithm_kwargs = {k: v for k, v in algorithm_kwargs.items() if v is not None}
 

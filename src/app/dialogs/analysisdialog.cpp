@@ -15,7 +15,7 @@
 #include <QMessageBox>
 #include <QFileInfo>
 #include <QSet>
-
+#include <QCheckBox>
 
 AnalysisDialog::AnalysisDialog(const QStringList &slotLabels, QWidget *parent) : QDialog(parent)
 {
@@ -79,6 +79,46 @@ AnalysisDialog::AnalysisDialog(const QStringList &slotLabels, QWidget *parent) :
     m_rangeabilitySpin->setRange(1.0, 1000.0);
     m_rangeabilitySpin->setValue(50.0);
     ekfForm->addRow(tr("Zakres (dla stałoprocentowej:"),m_rangeabilitySpin);
+
+    m_useUpstreamPressureCheck = new QCheckBox(tr("Licz ΔP ze stałego ciśnienia wlotowego i zmierzonego ciśnienia za zaworem"), m_ekfFieldsWidget);
+    ekfForm->addRow(m_useUpstreamPressureCheck);
+
+    m_upstreamPressureSpin = new QDoubleSpinBox(m_ekfFieldsWidget);
+    m_upstreamPressureSpin->setRange(0.0, 1000.0);
+    m_upstreamPressureSpin->setDecimals(3);
+    m_upstreamPressureSpin->setValue(9.05);
+    ekfForm->addRow(tr("Ciśnienie wlotowe (stałe, w jednostkach Cv_max):"), m_upstreamPressureSpin);
+
+    m_pressureIsGaugeCheck = new QCheckBox(tr("Zmierzone ciśnienie za zaworem jest manometryczne (gauge)"), m_ekfFieldsWidget);
+    ekfForm->addRow(m_pressureIsGaugeCheck);
+
+    m_atmosphericPressureSpin = new QDoubleSpinBox(m_ekfFieldsWidget);
+    m_atmosphericPressureSpin->setRange(0.0, 10.0);
+    m_atmosphericPressureSpin->setDecimals(3);
+    m_atmosphericPressureSpin->setValue(1.0);
+    ekfForm->addRow(tr("Ciśnienie atmosferyczne:"), m_atmosphericPressureSpin);
+
+    m_pressureUnitScaleSpin = new QDoubleSpinBox(m_ekfFieldsWidget);
+    m_pressureUnitScaleSpin->setRange(0.0001, 1000.0);
+    m_pressureUnitScaleSpin->setDecimals(4);
+    m_pressureUnitScaleSpin->setValue(1.0);
+    ekfForm->addRow(tr("Mnożnik jednostek ciśnienia (np. MPa->bar = 10):"), m_pressureUnitScaleSpin);
+
+    m_flowIsMassCheck = new QCheckBox(tr("Przepływ podany jako masowy (np. t/h) - przelicz na objętościowy"), m_ekfFieldsWidget);
+    ekfForm->addRow(m_flowIsMassCheck);
+
+    m_upstreamPressureSpin->setEnabled(false);
+    m_pressureIsGaugeCheck->setEnabled(false);
+    m_atmosphericPressureSpin->setEnabled(false);
+    m_pressureUnitScaleSpin->setEnabled(false);
+
+    connect(m_useUpstreamPressureCheck, &QCheckBox::toggled, this, [this](bool checked){
+        m_upstreamPressureSpin->setEnabled(checked);
+        m_pressureIsGaugeCheck->setEnabled(checked);
+        m_atmosphericPressureSpin->setEnabled(checked);
+        m_pressureUnitScaleSpin->setEnabled(checked);
+    });
+
 
     QHBoxLayout *sessionLayout = new QHBoxLayout();
     m_sessionFileEdit = new QLineEdit(m_ekfFieldsWidget);
@@ -182,7 +222,16 @@ QVariantMap AnalysisDialog::extraParams() const
             params["session-file"] = m_sessionFileEdit->text().trimmed();
             params["max-gap-seconds"] = m_maxGapSecondsSpin->value();
             params["gap-reset-uncertainty"] = m_gapResetUncertaintySpin->value();
-            }
+        }
+        if(m_useUpstreamPressureCheck->isChecked()){
+            params["upstream-pressure"] = m_upstreamPressureSpin->value();
+            params["pressure-is-gauge"] = m_pressureIsGaugeCheck->isChecked() ? QString("true") : QString("false");
+            params["atmospheric-pressure"] = m_atmosphericPressureSpin->value();
+            params["pressure-unit-scale"] = m_pressureUnitScaleSpin->value();
+        }
+        if(m_flowIsMassCheck->isChecked()){
+            params["flow-is-mass"] = QString("true");
+        }
     }
 
     return params;

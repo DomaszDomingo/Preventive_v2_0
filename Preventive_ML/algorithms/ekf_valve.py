@@ -319,7 +319,12 @@ class EKFValveAlgorithm (BaseAlgorithm):
                          process_noise: float = 1e-6, measurement_noise: float = 1.0,
                          forecast_steps: int = 20, confidence_z: float = 1.96,
                          session_file:str | None = None, max_gap_seconds: float = 3600.0,
-                         gap_reset_uncertainty: float = 0.1):
+                         gap_reset_uncertainty: float = 0.1,
+                         upstream_pressure: float | None = None,
+                         pressure_is_gauge: bool = False,
+                         atmospheric_pressure: float = 1.0,
+                         pressure_unit_scale: float = 1.0,
+                         flow_is_mass: bool = False):
         self.cv_max = cv_max
         self.specific_gravity = specific_gravity
         self.valve_characteristic = valve_characteristic
@@ -331,6 +336,20 @@ class EKFValveAlgorithm (BaseAlgorithm):
         self.session_file = session_file
         self.max_gap_ms = max_gap_seconds * 1000 if max_gap_seconds is not None else None
         self.gap_reset_uncertainty = gap_reset_uncertainty
+
+        #opcjonalne przeliczenia jednostek wejsciowych zeby nie trzeba bylo
+        #recznie przerabiac plikow csv przed wczytaniem. Domyslnie (None/False/1.0)
+        #zachowanie identycznie jak wczesniej: kolumna cisnienia jest juz gotowa
+        #deltaP, kolumna przeplywu juz w jednostkach objetosciowych zgodnych z cvmax
+
+        self.upstream_pressure = upstream_pressure
+        self.pressure_is_gauge = pressure_is_gauge
+        self.atmospheric_pressure = atmospheric_pressure
+        self.pressure_unit_scale = pressure_unit_scale
+        self.flow_is_mass = flow_is_mass
+
+
+
 
    
     def run (self, df: pd.DataFrame, feature_columns: list [str],
@@ -396,6 +415,26 @@ class EKFValveAlgorithm (BaseAlgorithm):
             #lista slownikow {nazwa_kolumny:wartosc}, po jednym na probke -
             #wygodne, bo kazdy kanal moze wyciagnac wlasne kolumny po nazwie
             
+            #opcjonalneprzeliczenia jednostek - patrz komenta w __init__
+            #wykonywane raz na calej kolumnie, przed przebudowaniem "rows" - reszta
+            #algorytmu (w tym FlowPressureChannel) nie wie i nie musi wiedziec,
+            #ze dane wejsciowe wymagaly przeliczenia
+            
+            if self.flow_is_mass:
+                #przeplyw masowy [t/h] -> objetosciowy [m3/h]
+                #Q_obj = Q_masa * 1000 [kg/t] / gestosc [kg/m3], a gestosc = specific_gravity*1000
+                #wiec upraszcza sie do dzielenia przez specific_gravity
+                
+                data[flow_column] = data[flow_column] / self.specific_gravity
+            if self.upstream_pressure is not None:
+                #kolumna cisnienia to pomiar za zaworem, nie gotowe deltaP - 
+                #deltaP = stale cisnienie wlotowe minus zmierzone, po 
+                #doprowadzeniu obu tych samych jednostek/odniesienia
+                measured_pressure = data[pressure_column] * self.pressure_unit_scale
+                if self.pressure_is_gauge:
+                    measured_pressure = measured_pressure + self.atmospheric_pressure
+                data[pressure_column] = self.upstream_pressure - measured_pressure
+
             rows = data.to_dict("records")
             if resumed is not None:
                 state = resumed["state"]
@@ -508,6 +547,11 @@ class EKFValveAlgorithm (BaseAlgorithm):
                     "specific_gravity": self.specific_gravity,
                     "valve_characteristic": self.valve_characteristic,
                     "rangeability": self.rangeability,
+                    "upstream_pressure": self.upstream_pressure,
+                    "pressure_is_gauge": self.pressure_is_gauge,
+                    "atmospheric_pressure": self.atmospheric_pressure,
+                    "pressure_unit_scale": self.pressure_unit_scale,
+                    "flow_is_mass": self.flow_is_mass,
                     "process_noise": self.process_noise,
                     "measurement_noise": self.measurement_noise,
                     "rmse": rmse,

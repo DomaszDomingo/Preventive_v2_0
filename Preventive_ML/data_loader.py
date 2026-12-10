@@ -145,6 +145,9 @@ def load_and_merge_files(sources: list[tuple[str,str,str]],
     if not sources:
         raise ValueError("Potrzebny co najmniej jeden plik zrodlowy do połączenia.")
     merged = None
+    overlap_start = None
+    overlap_end = None
+    
     for file_path, source_column, target_column in sources:
         df = load_file(file_path)
 
@@ -158,12 +161,25 @@ def load_and_merge_files(sources: list[tuple[str,str,str]],
                  .rename(columns={source_column: target_column})
                  .dropna()
                  .sort_values("timestamp"))
+        piece_start = piece ["timestamp"].iloc[0]
+        piece_end = piece ["timestamp"].iloc[-1]
+        overlap_start = piece_start if overlap_start is None else max(overlap_start,piece_start)
+        overlap_end = piece_end if overlap_end is None else min(overlap_end, piece_end)
 
+        
         if merged is None:
             merged = piece
         else:
             merged = pd.merge_asof(merged, piece, on = "timestamp",
+            
                                    direction="nearest", tolerance=tolerance)
+
+    if overlap_start > overlap_end:
+        raise ValueError("Pliki źródłowe nie maja żadnego wspolnego okresu czasowego - zakresy sie nie przecinają "
+                         f"najpozniejszy start: {overlap_start}, najwczesniejszy koniec: {overlap_end})."
+                         )
+
+    merged = merged[(merged["timestamp"] >= overlap_start) & (merged["timestamp"] <= overlap_end)].reset_index(drop=True)
     return merged
 
 
